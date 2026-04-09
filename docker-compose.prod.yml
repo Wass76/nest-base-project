@@ -1,0 +1,23 @@
+# Production overrides: use with base compose.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Ensure .env has production values (JWT_SECRET, POSTGRES_PASSWORD, CORS_ORIGINS, UPLOADS_BASE_URL, etc.).
+version: '3.8'
+
+services:
+  app:
+    environment:
+      - NODE_ENV=production
+      - CORS_ORIGINS=${CORS_ORIGINS}
+      - REDIS_HOST=redis
+    restart: unless-stopped
+
+  postgres:
+    restart: unless-stopped
+    # Safer default: DB only on Docker network. Uncomment to bind to localhost for backups/tools:
+    # ports:
+    #   - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+
+  redis:
+    restart: unless-stopped
+    # ports:
+    #   - "127.0.0.1:${REDIS_PORT:-6379}:6379"

@@ -1,0 +1,121 @@
+# Base compose: shared by dev and prod.
+# Usage:
+#   Dev:  docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+#   Prod: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#   Or:   docker compose up  (.env supplies secrets; DATABASE_URL below targets the postgres service)
+# Postgres/Redis are not published on the host by default (avoids conflicts on shared hosts / Coolify).
+# Use docker-compose.dev.yml to expose DB/Redis ports for local tools.
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-api_base}?schema=public
+    container_name: api-base-app
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # Host port can vary (VPS / reverse proxy); container listens on 3000.
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-api_base}?schema=public
+      - NODE_ENV=${NODE_ENV:-production}
+      - PORT=3000
+      - REFRESH_TOKEN_EXPIRES_IN=${REFRESH_TOKEN_EXPIRES_IN:-7d}
+      # Local disk storage (bind-mounted below). Not a CDN — files are served by Nest at /uploads (see main.ts).
+      - UPLOAD_DIR=/app/uploads
+      # Public URL for file URLs in JSON (browser must reach it). Override on VPS, e.g. https://api.example.com/uploads
+      - UPLOADS_BASE_URL=${UPLOADS_BASE_URL:-http://localhost:3000/uploads}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-15m}
+      - THROTTLE_SHORT_TTL=${THROTTLE_SHORT_TTL:-1000}
+      - THROTTLE_SHORT_LIMIT=${THROTTLE_SHORT_LIMIT:-3}
+      - THROTTLE_MEDIUM_TTL=${THROTTLE_MEDIUM_TTL:-10000}
+      - THROTTLE_MEDIUM_LIMIT=${THROTTLE_MEDIUM_LIMIT:-20}
+      - THROTTLE_LONG_TTL=${THROTTLE_LONG_TTL:-60000}
+      - THROTTLE_LONG_LIMIT=${THROTTLE_LONG_LIMIT:-100}
+      - REDIS_HOST=${REDIS_HOST:-redis}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - CORS_ORIGINS=${CORS_ORIGINS:-}
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASS=${SMTP_PASS:-}
+      - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL:-}
+      - SMTP_FROM_NAME=${SMTP_FROM_NAME:-}
+      - SMTP_TLS_REJECT_UNAUTHORIZED=${SMTP_TLS_REJECT_UNAUTHORIZED:-true}
+    volumes:
+      - ./uploads:/app/uploads
+      - ./temp:/app/temp
+      - ./logs:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # Redis is included for future use; the app does not require it to start.
+      redis:
+        condition: service_started
+    networks:
+      - app-network
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: api-base-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB:-api_base}
+      - PGPORT=5432
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: api-base-redis
+    restart: unless-stopped
+    command: >
+      sh -c "
+      if [ -z \"$$REDIS_PASSWORD\" ] || [ \"$$REDIS_PASSWORD\" = \"\" ]; then
+        redis-server --appendonly yes
+      else
+        redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes
+      fi
+      "
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: >
+        sh -c "
+        if [ -n \"$$REDIS_PASSWORD\" ] && [ \"$$REDIS_PASSWORD\" != \"\" ]; then
+          redis-cli -a \"$$REDIS_PASSWORD\" ping
+        else
+          redis-cli ping
+        fi
+        "
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    networks:
+      - app-network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  app-network:
+    driver: bridge

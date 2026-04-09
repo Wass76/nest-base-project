@@ -1,0 +1,11 @@
+{
+  "ENTITY_NOT_FOUND": "{entity} with identifier '{identifier}' not found",
+  "ENTITY_CONFLICT": "{entity} with {field} '{value}' already exists",
+  "FOREIGN_KEY_WITH_FIELD": "Invalid reference: {entity} with the specified {field} does not exist",
+  "FOREIGN_KEY_WITHOUT_FIELD": "Invalid reference: Related {entity} does not exist",
+  "PRISMA_UNIQUE": "A record with this value already exists",
+  "PRISMA_NOT_FOUND": "Record not found",
+  "PRISMA_DATABASE": "Database error: {message}",
+  "VALIDATION_FAILED": "Validation failed",
+  "INVALID_VALUE": "Invalid value"
+}

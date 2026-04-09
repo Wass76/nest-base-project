@@ -1,0 +1,43 @@
+{
+  "auth": {
+    "USER_NOT_FOUND": "User not found",
+    "ACCOUNT_NOT_FOUND": "Account not found",
+    "INVALID_CREDENTIALS": "Invalid email or password",
+    "INVALID_CREDENTIALS_WITH_ATTEMPTS": "Invalid email or password. {attempts} attempts remaining.",
+    "EMAIL_EXISTS": "User with this email already exists",
+    "EMAIL_DOES_NOT_EXIST": "User with this email does not exist",
+    "ACCOUNT_ALREADY_ACTIVATED": "Account is already activated",
+    "ACCOUNT_BLOCKED": "Account is blocked. Please contact support",
+    "ACTIVATION_CODE_EXPIRED": "Activation code has expired. Please request a new one",
+    "INVALID_ACTIVATION_CODE": "Invalid activation code for this email address",
+    "INVALID_OR_EXPIRED_CODE": "Invalid or expired code",
+    "INVALID_OR_EXPIRED_REFRESH_TOKEN": "Invalid or expired refresh token",
+    "TOO_MANY_ATTEMPTS": "Too many failed login attempts. Please try again in {minutes} minutes."
+  },
+  "users": {
+    "NOT_FOUND": "User not found",
+    "PROFILE_NOT_FOUND": "User profile not found",
+    "EMAIL_EXISTS": "User with this email already exists",
+    "USER_ID_NOT_FOUND": "User with ID {id} not found"
+  },
+  "accessControl": {
+    "NOT_AUTHENTICATED": "User not authenticated",
+    "NO_ROLE": "User has no role assigned",
+    "INSUFFICIENT_PERMISSION": "User does not have {permission} permission on {resource}",
+    "ROLE_NOT_FOUND": "Role not found: {id}"
+  },
+  "common": {
+    "RECORD_NOT_FOUND": "Record not found",
+    "UNIQUE_CONSTRAINT": "A record with this value already exists",
+    "DATABASE_ERROR": "Database error: {message}",
+    "ENTITY_NOT_FOUND": "{entity} with identifier '{identifier}' not found",
+    "ENTITY_CONFLICT": "{entity} with {field} '{value}' already exists",
+    "FOREIGN_KEY_WITH_FIELD": "Invalid reference: {entity} with the specified {field} does not exist",
+    "FOREIGN_KEY_WITHOUT_FIELD": "Invalid reference: Related {entity} does not exist",
+    "INVALID_FILE_PATH": "Invalid file path",
+    "LOG_FILE_NOT_FOUND": "Log file '{filename}' not found",
+    "NO_LOGS_DIRECTORY": "No logs directory found",
+    "NO_LOG_FILES": "No log files found",
+    "NOT_AUTHENTICATED": "User not authenticated"
+  }
+}

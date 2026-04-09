@@ -1,0 +1,11 @@
+{
+  "ENTITY_NOT_FOUND": "{entity} ذو المعرف '{identifier}' غير موجود",
+  "ENTITY_CONFLICT": "{entity} بـ {field} '{value}' موجود بالفعل",
+  "FOREIGN_KEY_WITH_FIELD": "مرجع غير صالح: {entity} بالحقل المحدد {field} غير موجود",
+  "FOREIGN_KEY_WITHOUT_FIELD": "مرجع غير صالح: {entity} المرتبط غير موجود",
+  "PRISMA_UNIQUE": "يوجد سجل بهذه القيمة بالفعل",
+  "PRISMA_NOT_FOUND": "السجل غير موجود",
+  "PRISMA_DATABASE": "خطأ في قاعدة البيانات: {message}",
+  "VALIDATION_FAILED": "فشل التحقق",
+  "INVALID_VALUE": "قيمة غير صالحة"
+}

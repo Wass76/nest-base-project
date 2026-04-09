@@ -1,0 +1,22 @@
+# Dev overrides: use with base compose.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+# Use when you want Postgres/Redis ports on the host (Prisma Studio, Redis CLI, etc.).
+version: '3.8'
+
+services:
+  app:
+    build:
+      args:
+        - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-api_base}?schema=public
+    environment:
+      - NODE_ENV=development
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:5173}
+    restart: "no"
+
+  postgres:
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+
+  redis:
+    ports:
+      - "${REDIS_PORT:-6379}:6379"

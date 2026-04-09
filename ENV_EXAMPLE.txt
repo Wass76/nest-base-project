@@ -1,0 +1,72 @@
+# ===================================
+# nest-api-base — Environment variables
+# ===================================
+# Copy this file to .env and fill in your values
+
+# --- Database ---
+DATABASE_URL=postgresql://postgres:your_password@localhost:5432/api_base?schema=public
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=your_password
+POSTGRES_DB=api_base
+
+# --- JWT & Auth ---
+JWT_SECRET=your-super-secret-jwt-key-change-this
+JWT_EXPIRES_IN=15m
+# Matches AuthService (not "REFRESH_TOKEN_EXPIRY_DAYS")
+REFRESH_TOKEN_EXPIRES_IN=7d
+
+# --- Rate Limiting ---
+THROTTLE_SHORT_TTL=1000
+THROTTLE_SHORT_LIMIT=3
+THROTTLE_MEDIUM_TTL=10000
+THROTTLE_MEDIUM_LIMIT=20
+THROTTLE_LONG_TTL=60000
+THROTTLE_LONG_LIMIT=100
+
+# --- Redis ---
+REDIS_HOST=localhost
+REDIS_PORT=6379
+REDIS_PASSWORD=
+REDIS_DB=0
+
+# --- CORS ---
+# Comma-separated browser origins allowed to call the API.
+CORS_ORIGINS=http://localhost:3000,http://localhost:5173
+
+# --- SMTP (Email) ---
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=your-email@example.com
+SMTP_PASS=your-email-password
+SMTP_FROM_EMAIL=noreply@example.com
+SMTP_FROM_NAME=nest-api-base
+SMTP_TLS_REJECT_UNAUTHORIZED=true
+
+# --- Uploads (local disk, no CDN) ---
+# Where files are written on disk (relative to cwd, or absolute). In Docker Compose this is overridden to /app/uploads.
+UPLOAD_DIR=uploads
+# Base URL for public file links in JSON. Must be reachable by the browser.
+# This app serves /uploads from UPLOAD_DIR (see main.ts).
+# Examples:
+#   Local:     http://localhost:3000/uploads
+#   Docker:    http://localhost:3000/uploads  (or host:port you publish)
+#   Behind nginx HTTPS: https://api.yourdomain.com/uploads
+UPLOADS_BASE_URL=http://localhost:3000/uploads
+
+# --- Docker Compose ---
+# Set POSTGRES_PASSWORD and JWT_SECRET in .env.
+# Different host port: APP_PORT=8080  then set UPLOADS_BASE_URL=http://localhost:8080/uploads
+# Uploads persist via bind mount ./uploads -> /app/uploads in the container.
+
+# --- App ---
+PORT=3000
+NODE_ENV=development
+LOG_TO_FILE=false
+APP_PORT=3000
+
+# --- API prefix ---
+# Nest uses global prefix "api" (see src/main.ts). Clients should use e.g.:
+#   http://localhost:3000/api/auth/login
+#
+# After first deploy, run seed (see package.json prisma:seed) for roles and default admin:
+#   admin@example.com / Admin123!  (change in production)

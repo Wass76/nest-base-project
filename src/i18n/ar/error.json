@@ -1,0 +1,43 @@
+{
+  "auth": {
+    "USER_NOT_FOUND": "المستخدم غير موجود",
+    "ACCOUNT_NOT_FOUND": "الحساب غير موجود",
+    "INVALID_CREDENTIALS": "البريد الإلكتروني أو كلمة المرور غير صحيحة",
+    "INVALID_CREDENTIALS_WITH_ATTEMPTS": "البريد الإلكتروني أو كلمة المرور غير صحيحة. {attempts} محاولات متبقية.",
+    "EMAIL_EXISTS": "يوجد مستخدم بهذا البريد الإلكتروني بالفعل",
+    "EMAIL_DOES_NOT_EXIST": "لا يوجد مستخدم بهذا البريد الإلكتروني",
+    "ACCOUNT_ALREADY_ACTIVATED": "الحساب مفعّل بالفعل",
+    "ACCOUNT_BLOCKED": "الحساب محظور. يرجى التواصل مع الدعم",
+    "ACTIVATION_CODE_EXPIRED": "انتهت صلاحية رمز التفعيل. يرجى طلب رمز جديد",
+    "INVALID_ACTIVATION_CODE": "رمز تفعيل غير صالح لهذا البريد الإلكتروني",
+    "INVALID_OR_EXPIRED_CODE": "رمز غير صالح أو منتهي الصلاحية",
+    "INVALID_OR_EXPIRED_REFRESH_TOKEN": "رمز التحديث غير صالح أو منتهي الصلاحية",
+    "TOO_MANY_ATTEMPTS": "عدد كبير من محاولات تسجيل الدخول الفاشلة. يرجى المحاولة بعد {minutes} دقائق."
+  },
+  "users": {
+    "NOT_FOUND": "المستخدم غير موجود",
+    "PROFILE_NOT_FOUND": "الملف الشخصي غير موجود",
+    "EMAIL_EXISTS": "يوجد مستخدم بهذا البريد الإلكتروني بالفعل",
+    "USER_ID_NOT_FOUND": "المستخدم ذو المعرف {id} غير موجود"
+  },
+  "accessControl": {
+    "NOT_AUTHENTICATED": "المستخدم غير مُصادق عليه",
+    "NO_ROLE": "لم يتم تعيين دور للمستخدم",
+    "INSUFFICIENT_PERMISSION": "المستخدم لا يملك صلاحية {permission} على {resource}",
+    "ROLE_NOT_FOUND": "الدور غير موجود: {id}"
+  },
+  "common": {
+    "RECORD_NOT_FOUND": "السجل غير موجود",
+    "UNIQUE_CONSTRAINT": "يوجد سجل بهذه القيمة بالفعل",
+    "DATABASE_ERROR": "خطأ في قاعدة البيانات: {message}",
+    "ENTITY_NOT_FOUND": "{entity} ذو المعرف '{identifier}' غير موجود",
+    "ENTITY_CONFLICT": "{entity} بـ {field} '{value}' موجود بالفعل",
+    "FOREIGN_KEY_WITH_FIELD": "مرجع غير صالح: {entity} بالحقل المحدد {field} غير موجود",
+    "FOREIGN_KEY_WITHOUT_FIELD": "مرجع غير صالح: {entity} المرتبط غير موجود",
+    "INVALID_FILE_PATH": "مسار الملف غير صالح",
+    "LOG_FILE_NOT_FOUND": "ملف السجل '{filename}' غير موجود",
+    "NO_LOGS_DIRECTORY": "مجلد السجلات غير موجود",
+    "NO_LOG_FILES": "لا توجد ملفات سجلات",
+    "NOT_AUTHENTICATED": "المستخدم غير مُصادق عليه"
+  }
+}
