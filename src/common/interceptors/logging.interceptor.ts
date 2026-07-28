@@ -9,6 +9,11 @@ import { tap, catchError } from 'rxjs/operators';
 import { AppLoggerService } from '../logging/app-logger.service';
 import { Request, Response } from 'express';
 
+/**
+ * Logging Interceptor (AOP)
+ * Automatically logs all HTTP requests and responses
+ * Uses Aspect-Oriented Programming pattern via NestJS Interceptors
+ */
 @Injectable()
 export class LoggingInterceptor implements NestInterceptor {
   constructor(private readonly logger: AppLoggerService) {
@@ -24,6 +29,7 @@ export class LoggingInterceptor implements NestInterceptor {
     const userAgent = headers['user-agent'] || '';
     const startTime = Date.now();
 
+    // Log incoming request
     this.logger.logRequest(method, url, {
       body: this.sanitizeBody(body),
       query,
@@ -34,10 +40,12 @@ export class LoggingInterceptor implements NestInterceptor {
 
     return next.handle().pipe(
       tap(() => {
+        // Log successful response
         const duration = Date.now() - startTime;
         this.logger.logResponse(method, url, response.statusCode, duration);
       }),
       catchError((error) => {
+        // Log error response (but don't duplicate exception logging - AllExceptionsFilter handles that)
         const duration = Date.now() - startTime;
         this.logger.logResponse(method, url, error.status || 500, duration);
         return throwError(() => error);
@@ -45,6 +53,9 @@ export class LoggingInterceptor implements NestInterceptor {
     );
   }
 
+  /**
+   * Sanitize request body to remove sensitive data
+   */
   private sanitizeBody(body: any): any {
     if (!body) return body;
 

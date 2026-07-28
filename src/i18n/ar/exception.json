@@ -4,6 +4,8 @@
   "FOREIGN_KEY_WITH_FIELD": "مرجع غير صالح: {entity} بالحقل المحدد {field} غير موجود",
   "FOREIGN_KEY_WITHOUT_FIELD": "مرجع غير صالح: {entity} المرتبط غير موجود",
   "PRISMA_UNIQUE": "يوجد سجل بهذه القيمة بالفعل",
+  "PRISMA_UNIQUE_WITH_FIELDS": "يوجد سجل بهذه القيمة بالفعل للحقول: {fields}",
+  "PRISMA_CREATE_CONFLICT": "تعذر إنشاء السجل. حاول مرة أخرى أو تواصل مع الدعم.",
   "PRISMA_NOT_FOUND": "السجل غير موجود",
   "PRISMA_DATABASE": "خطأ في قاعدة البيانات: {message}",
   "VALIDATION_FAILED": "فشل التحقق",

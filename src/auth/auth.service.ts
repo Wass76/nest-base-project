@@ -1,10 +1,8 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
-import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import { HashService } from '../common/services/hash.service';
 import { AppLoggerService } from '../common/logging/app-logger.service';
+import { TokenService } from './services/token.service';
 import { SignupDto } from './dto/signup.dto';
 import { LoginDto } from './dto/login.dto';
 import { AuthResponseDto } from './dto/auth-response.dto';
@@ -14,11 +12,9 @@ import { E } from '../common/i18n/error-keys';
 @Injectable()
 export class AuthService {
   constructor(
-    private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
     private readonly hashService: HashService,
-    private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
+    private readonly tokenService: TokenService,
     private readonly logger: AppLoggerService,
   ) {
     this.logger.setContext('AuthService');
@@ -54,50 +50,20 @@ export class AuthService {
   }
 
   async refresh(refreshToken: string): Promise<AuthResponseDto> {
-    try {
-      const payload = this.jwtService.verify(refreshToken, {
-        secret: this.configService.get<string>('JWT_SECRET'),
-      });
-      const user = await this.usersService.findById(payload.sub);
-      if (!user || !user.isActive) {
-        throw new UnauthorizedException(
-          E.auth.INVALID_OR_EXPIRED_REFRESH_TOKEN,
-        );
-      }
-      return this.buildAuthResponse(user);
-    } catch {
+    const pair = await this.tokenService.refreshTokens(refreshToken);
+    if (!pair) {
       throw new UnauthorizedException(E.auth.INVALID_OR_EXPIRED_REFRESH_TOKEN);
     }
-  }
 
-  async logout(): Promise<{ message: string }> {
-    return { message: 'Logged out successfully' };
-  }
+    const payload = this.decodeAccessPayload(pair.accessToken);
+    const user = await this.usersService.findById(payload.sub);
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException(E.auth.INVALID_OR_EXPIRED_REFRESH_TOKEN);
+    }
 
-  private buildAuthResponse(user: UserResponseDto): AuthResponseDto {
-    const payload = {
-      sub: user.id,
-      email: user.email,
-      roleId: user.roleId,
-      roleName: user.role?.name ?? null,
-    };
-    const accessExpires = this.configService.get<string>(
-      'JWT_EXPIRES_IN',
-      '15m',
-    );
-    const refreshExpires = this.configService.get<string>(
-      'REFRESH_TOKEN_EXPIRES_IN',
-      '7d',
-    );
-    const accessToken = this.jwtService.sign(payload, {
-      expiresIn: accessExpires as any,
-    });
-    const refreshToken = this.jwtService.sign(payload, {
-      expiresIn: refreshExpires as any,
-    });
     return {
-      accessToken,
-      refreshToken,
+      accessToken: pair.accessToken,
+      refreshToken: pair.refreshToken,
       user: {
         id: user.id,
         email: user.email,
@@ -107,5 +73,79 @@ export class AuthService {
         role: user.role,
       },
     };
+  }
+
+  async logout(
+    userId: number,
+    accessToken: string,
+    refreshToken?: string,
+  ): Promise<{ message: string }> {
+    if (this.tokenService.instantSessionRevoke) {
+      await this.tokenService.blacklistAccessToken(
+        accessToken,
+        userId,
+        'logout',
+      );
+    }
+    if (refreshToken) {
+      await this.tokenService.revokeRefreshToken(refreshToken, 'logout');
+    }
+    this.logger.log(`User logged out: ${userId}`);
+    return { message: 'Logged out successfully' };
+  }
+
+  async logoutAll(
+    userId: number,
+    accessToken: string,
+  ): Promise<{ message: string; revokedSessions: number }> {
+    if (this.tokenService.instantSessionRevoke) {
+      await this.tokenService.blacklistAccessToken(
+        accessToken,
+        userId,
+        'logout_all',
+      );
+    }
+    const revokedSessions = await this.tokenService.revokeAllUserTokens(
+      userId,
+      'logout_all',
+    );
+    this.logger.log(`User logged out of all sessions: ${userId}`);
+    return {
+      message: 'Logged out from all sessions',
+      revokedSessions,
+    };
+  }
+
+  private async buildAuthResponse(
+    user: UserResponseDto,
+  ): Promise<AuthResponseDto> {
+    const pair = await this.tokenService.generateTokenPair({
+      sub: user.id,
+      email: user.email,
+      roleId: user.roleId,
+      roleName: user.role?.name ?? null,
+    });
+
+    return {
+      accessToken: pair.accessToken,
+      refreshToken: pair.refreshToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        roleId: user.roleId,
+        role: user.role,
+      },
+    };
+  }
+
+  private decodeAccessPayload(accessToken: string): { sub: number } {
+    const parts = accessToken.split('.');
+    if (parts.length < 2) {
+      throw new UnauthorizedException(E.auth.INVALID_OR_EXPIRED_REFRESH_TOKEN);
+    }
+    const json = Buffer.from(parts[1], 'base64url').toString('utf8');
+    return JSON.parse(json) as { sub: number };
   }
 }

@@ -60,6 +60,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let errors: Record<string, string[]> | undefined;
     let i18nArgs: Record<string, any> | undefined;
     let errorType = 'UnknownError';
+    let internalDiagnostic: string | undefined;
 
     if (isPrismaError(exception)) {
       errorType = 'PrismaError';
@@ -81,11 +82,50 @@ export class AllExceptionsFilter implements ExceptionFilter {
         );
       } else if (exception.code === 'P2002') {
         status = HttpStatus.CONFLICT;
-        message = this.translateMessage(
-          'exception.PRISMA_UNIQUE',
-          undefined,
-          'A record with this value already exists',
-        );
+        const meta = exception.meta as { target?: unknown; modelName?: unknown } | undefined;
+        const target = meta?.target;
+        const targetFields = Array.isArray(target)
+          ? (target as unknown[]).map(String)
+          : typeof target === 'string'
+            ? [target]
+            : [];
+        const isGeneratedIdConflict = targetFields.length === 1 && targetFields[0] === 'id';
+        const modelName = typeof meta?.modelName === 'string'
+          ? this.formatEntityName(meta.modelName)
+          : 'record';
+        const fieldsLabel = targetFields.length > 0
+          ? targetFields.map((field) => this.formatFieldLabel(field)).join(', ')
+          : null;
+        message = isGeneratedIdConflict
+          ? this.translateMessage(
+              'exception.PRISMA_CREATE_CONFLICT',
+              undefined,
+              'Could not create the record. Please try again or contact support.',
+            )
+          : fieldsLabel
+          ? this.translateMessage(
+              'exception.PRISMA_UNIQUE_WITH_FIELDS',
+              { fields: fieldsLabel },
+              `A record with this value already exists for: ${fieldsLabel}`,
+            )
+          : this.translateMessage(
+              'exception.PRISMA_UNIQUE',
+              undefined,
+              'A record with this value already exists',
+            );
+        internalDiagnostic = isGeneratedIdConflict
+          ? `Generated ID conflict for ${modelName}: database sequence is out of sync. Prisma target: ${targetFields.join(', ')}`
+          : undefined;
+        errors = isGeneratedIdConflict
+          ? undefined
+          : targetFields.length > 0
+          ? Object.fromEntries(
+              targetFields.map((field) => [
+                field,
+                [`${this.formatFieldLabel(field)} already exists`],
+              ]),
+            )
+          : undefined;
         errorType = 'UniqueConstraintError';
       } else if (exception.code === 'P2025') {
         status = HttpStatus.NOT_FOUND;
@@ -96,20 +136,27 @@ export class AllExceptionsFilter implements ExceptionFilter {
         );
         errorType = 'RecordNotFoundError';
       } else {
+        status = HttpStatus.INTERNAL_SERVER_ERROR;
         message = this.translateMessage(
           'exception.PRISMA_DATABASE',
-          { message: exception.message },
-          `Database error: ${exception.message}`,
+          undefined,
+          'A database error occurred. Please try again.',
         );
+        internalDiagnostic = `${exception.code}: ${exception.message}`;
       }
 
-      this.logger.logException(new Error(message), 'PrismaError', {
-        prismaCode: exception.code,
-        prismaMeta: exception.meta,
-        method: request.method,
-        url: request.url,
-        userId: (request as any).user?.id,
-      });
+      this.logger.logException(
+        new Error(message),
+        'PrismaError',
+        {
+          prismaCode: exception.code,
+          prismaMeta: exception.meta,
+          internalDiagnostic,
+          method: request.method,
+          url: request.url,
+          userId: (request as any).user?.id,
+        },
+      );
     } else if (exception instanceof I18nValidationException) {
       errorType = 'ValidationError';
       status = exception.getStatus();
@@ -118,7 +165,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       for (const e of validationErrors) {
         const prop = e.property;
         const messages = e.constraints
-          ? Object.values(e.constraints)
+          ? Object.values(e.constraints) as string[]
           : ['Invalid value'];
         errors[prop] = messages;
       }
@@ -163,7 +210,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
       if (hasI18nMeta(exception)) {
         message = this.translateMessage(
-          exception.i18nKey,
+          exception.i18nKey!,
           exception.i18nArgs,
           message,
         );
@@ -195,7 +242,23 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
     } else if (exception instanceof Error) {
       errorType = exception.constructor.name;
-      message = exception.message;
+      const isPrismaValidationError =
+        errorType === 'PrismaClientValidationError' ||
+        errorType === 'PrismaClientUnknownRequestError' ||
+        errorType === 'PrismaClientInitializationError' ||
+        errorType === 'PrismaClientRustPanicError';
+
+      if (isPrismaValidationError) {
+        status = HttpStatus.INTERNAL_SERVER_ERROR;
+        message = this.translateMessage(
+          'exception.PRISMA_DATABASE',
+          undefined,
+          'A database error occurred. Please try again.',
+        );
+        internalDiagnostic = `${errorType}: ${exception.message}`;
+      } else {
+        message = exception.message;
+      }
 
       this.logger.logException(exception, errorType, {
         method: request.method,
@@ -204,6 +267,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         body: this.sanitizeBody(request.body),
         query: request.query,
         params: request.params,
+        internalDiagnostic,
       });
     } else {
       this.logger.error(
@@ -213,12 +277,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       );
     }
 
-    const apiResponse = ApiResponseDto.error(
-      message,
-      errors,
-      status,
-      request.url,
-    );
+    const apiResponse = ApiResponseDto.error(message, errors, status, request.url);
 
     response.status(status).json(apiResponse);
   }
@@ -231,10 +290,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const i18n = I18nContext.current();
     if (!i18n || !key) return fallback || key || 'Internal server error';
 
-    const translated = i18n.t(key, { args });
-    const str =
-      typeof translated === 'string' ? translated : String(translated);
-    return str !== key ? str : fallback || key;
+    const translated = i18n.t(key, { args }) as string;
+    return translated !== key ? translated : (fallback || key);
   }
 
   private translateErrors(
@@ -245,10 +302,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const translated: Record<string, string[]> = {};
     for (const [field, messages] of Object.entries(errors)) {
-      translated[field] = messages.map((msg) => {
-        const t = i18n.t(msg);
-        const ts = typeof t === 'string' ? t : String(t);
-        return ts !== msg ? ts : msg;
+      translated[field] = messages.map((msg: string) => {
+        const t = i18n.t(msg) as string;
+        return t !== msg ? t : msg;
       });
     }
     return translated;
@@ -264,7 +320,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     return undefined;
   }
 
-  private extractReferencedEntity(message: string, fieldName?: string): string {
+  private extractReferencedEntity(
+    message: string,
+    fieldName?: string,
+  ): string {
     const constraintMatch = message.match(/`\w+_(\w+Id)_fkey`/);
     if (constraintMatch && constraintMatch[1]) {
       const fieldRef = constraintMatch[1];
@@ -283,6 +342,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
   private formatEntityName(name: string): string {
     const withSpaces = name.replace(/([a-z])([A-Z])/g, '$1 $2');
     return withSpaces.replace(/^./, (str) => str.toUpperCase()).trim();
+  }
+
+  private formatFieldLabel(field: string): string {
+    return field
+      .replace(/^.*\./, '')
+      .replace(/_/g, ' ')
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
   }
 
   private parseValidationErrors(messages: string[]): Record<string, string[]> {

@@ -1,4 +1,5 @@
 export * from './dtos/response.dto';
+export * from './dtos/error-response.dto';
 export * from './exceptions';
 export * from './filters/http-exception.filter';
 export * from './interceptors/logging.interceptor';
@@ -6,5 +7,10 @@ export * from './logging/app-logger.service';
 export * from './logging/logging.module';
 export * from './logging/logs.controller';
 export * from './decorators/log-service.decorator';
+export * from './decorators/normalize-email.decorator';
+export * from './decorators/transform-boolean-query.decorator';
 export * from './guards';
 export * from './types/request.types';
+export * from './utils';
+export * from './export';
+export * from './swagger/api-standard-responses';

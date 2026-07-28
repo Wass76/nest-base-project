@@ -16,7 +16,8 @@ model Role {
   id   String   @id @default(cuid())
   name RoleName @unique
 
-  users User[]
+  users       User[]
+  permissions RoleResourcePermission[]
 }
 
 model User {
@@ -35,4 +36,87 @@ model User {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  refreshTokens RefreshToken[]
+}
+
+/// Opaque refresh tokens (hashed at rest). Access JWTs are not stored here.
+model RefreshToken {
+  id            Int       @id @default(autoincrement())
+  userId        Int
+  tokenHash     String    @unique
+  deviceInfo    String?
+  ipAddress     String?
+  userAgent     String?
+  expiresAt     DateTime
+  isRevoked     Boolean   @default(false)
+  revokedAt     DateTime?
+  revokedReason String?
+  lastUsedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+/// Blacklisted access JWTs (hashed). Used when INSTANT_SESSION_REVOKE=true.
+model TokenBlacklist {
+  id            Int      @id @default(autoincrement())
+  tokenHash     String   @unique
+  userId        Int
+  reason        String?
+  expiresAt     DateTime
+  blacklistedAt DateTime @default(now())
+
+  @@index([tokenHash])
+  @@index([expiresAt])
+  @@index([userId])
+  @@map("token_blacklist")
+}
+
+/// ACL resource catalog (e.g. USERS, SYSTEM_LOGS). Extend as you add modules.
+model AccessResource {
+  id          String   @id
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  permissions RoleResourcePermission[]
+
+  @@map("access_resources")
+}
+
+/// ACL actions (READ, EDIT, ADD, DELETE, EXPORT).
+model Permission {
+  id        String   @id
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  roleResourcePermissions RoleResourcePermission[]
+
+  @@map("permissions")
+}
+
+/// Role × resource × permission grants.
+model RoleResourcePermission {
+  roleId       String
+  resourceId   String
+  permissionId String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  role       Role           @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  resource   AccessResource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  permission Permission     @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, resourceId, permissionId])
+  @@index([roleId])
+  @@index([resourceId])
+  @@index([permissionId])
+  @@map("role_resource_permissions")
 }

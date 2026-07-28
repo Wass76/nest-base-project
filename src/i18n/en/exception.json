@@ -4,6 +4,8 @@
   "FOREIGN_KEY_WITH_FIELD": "Invalid reference: {entity} with the specified {field} does not exist",
   "FOREIGN_KEY_WITHOUT_FIELD": "Invalid reference: Related {entity} does not exist",
   "PRISMA_UNIQUE": "A record with this value already exists",
+  "PRISMA_UNIQUE_WITH_FIELDS": "A record with this value already exists for: {fields}",
+  "PRISMA_CREATE_CONFLICT": "Could not create the record. Please try again or contact support.",
   "PRISMA_NOT_FOUND": "Record not found",
   "PRISMA_DATABASE": "Database error: {message}",
   "VALIDATION_FAILED": "Validation failed",

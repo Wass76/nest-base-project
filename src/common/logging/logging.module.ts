@@ -3,10 +3,12 @@ import { ClsModule } from 'nestjs-cls';
 import { v4 as uuidv4 } from 'uuid';
 import { AppLoggerService } from './app-logger.service';
 import { LogsController } from './logs.controller';
+import { AccessControlModule } from '../../access-control/access-control.module';
 
 @Global()
 @Module({
   imports: [
+    AccessControlModule,
     ClsModule.forRoot({
       global: true,
       middleware: {

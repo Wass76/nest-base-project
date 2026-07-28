@@ -3,24 +3,29 @@ import {
   Post,
   UseInterceptors,
   UploadedFile,
-  UseGuards,
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiTags, ApiConsumes, ApiBody, ApiOperation } from '@nestjs/swagger';
-import { AuthGuard } from '@nestjs/passport';
+import {
+  ApiTags,
+  ApiConsumes,
+  ApiBody,
+  ApiOperation,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import * as multer from 'multer';
 import { FilesService } from './files.service';
+import { ApiStandardJwtErrors } from '../common/swagger/api-standard-responses';
 
 const memoryStorage = multer.memoryStorage();
 
 @ApiTags('Files')
+@ApiBearerAuth()
 @Controller('files')
 export class FilesController {
   constructor(private readonly filesService: FilesService) {}
 
   @Post('audio')
-  @UseGuards(AuthGuard('jwt'))
   @UseInterceptors(
     FileInterceptor('file', {
       storage: memoryStorage,
@@ -35,6 +40,7 @@ export class FilesController {
       properties: { file: { type: 'string', format: 'binary' } },
     },
   })
+  @ApiStandardJwtErrors({ include403: false, include404: false })
   uploadAudio(@UploadedFile() file: { buffer: Buffer; originalname: string }): {
     path: string;
   } {
@@ -44,7 +50,6 @@ export class FilesController {
   }
 
   @Post('image')
-  @UseGuards(AuthGuard('jwt'))
   @UseInterceptors(
     FileInterceptor('file', {
       storage: memoryStorage,
@@ -59,6 +64,7 @@ export class FilesController {
       properties: { file: { type: 'string', format: 'binary' } },
     },
   })
+  @ApiStandardJwtErrors({ include403: false, include404: false })
   uploadImage(@UploadedFile() file: { buffer: Buffer; originalname: string }): {
     path: string;
   } {

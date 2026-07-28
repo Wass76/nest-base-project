@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import * as express from 'express';
 import * as path from 'path';
+import { timingSafeEqual } from 'node:crypto';
 import { AppModule } from './app.module';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { I18nValidationPipe } from 'nestjs-i18n';
@@ -14,6 +15,46 @@ function isLocalhostOrigin(origin: string): boolean {
   } catch {
     return false;
   }
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const aBuf = Buffer.from(a);
+  const bBuf = Buffer.from(b);
+  if (aBuf.length !== bBuf.length) return false;
+  return timingSafeEqual(aBuf, bBuf);
+}
+
+/**
+ * HTTP Basic Auth for Swagger docs. Returns null when credentials are unset
+ * (docs stay public — fine for local dev).
+ */
+function createSwaggerBasicAuth():
+  | ((req: express.Request, res: express.Response, next: express.NextFunction) => void)
+  | null {
+  const expectedUser = process.env.SWAGGER_USER;
+  const expectedPass = process.env.SWAGGER_PASSWORD;
+  if (!expectedUser || !expectedPass) {
+    return null;
+  }
+
+  return (req, res, next) => {
+    const header = req.headers.authorization;
+    if (!header?.startsWith('Basic ')) {
+      res.setHeader('WWW-Authenticate', 'Basic realm="API Docs"');
+      res.status(401).send('Authentication required');
+      return;
+    }
+    const decoded = Buffer.from(header.slice(6), 'base64').toString('utf8');
+    const sep = decoded.indexOf(':');
+    const user = sep >= 0 ? decoded.slice(0, sep) : '';
+    const pass = sep >= 0 ? decoded.slice(sep + 1) : '';
+    if (!safeEqual(user, expectedUser) || !safeEqual(pass, expectedPass)) {
+      res.setHeader('WWW-Authenticate', 'Basic realm="API Docs"');
+      res.status(401).send('Invalid credentials');
+      return;
+    }
+    next();
+  };
 }
 
 async function bootstrap() {
@@ -52,7 +93,8 @@ async function bootstrap() {
         return callback(null, true);
       }
 
-      return callback(new Error(`CORS blocked for origin: ${origin}`));
+      logger.warn(`CORS blocked for origin: ${origin}`);
+      return callback(null, false);
     },
     credentials: true,
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
@@ -81,6 +123,16 @@ async function bootstrap() {
       forbidNonWhitelisted: false,
     }),
   );
+
+  const swaggerAuth = createSwaggerBasicAuth();
+  if (swaggerAuth) {
+    app.use(['/docs', '/docs-json', '/docs-yaml'], swaggerAuth);
+    logger.log('Swagger docs protected with Basic Auth');
+  } else {
+    logger.warn(
+      'SWAGGER_USER/SWAGGER_PASSWORD not set — API documentation (/docs) is publicly accessible',
+    );
+  }
 
   const config = new DocumentBuilder()
     .setTitle('Nest API Base')

@@ -1,19 +1,23 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
-import { AuthGuard } from '@nestjs/passport';
 import { AdminGuard } from '../common/guards/admin.guard';
+import { PermissionGuard } from '../access-control/guards/permission.guard';
+import { RequirePermission } from '../access-control/decorators/require-permission.decorator';
 import { UsersService } from './users.service';
 import { EntityNotFoundException } from '../common/exceptions/not-found.exception';
+import { ApiStandardAdminErrors } from '../common/swagger/api-standard-responses';
 
 @ApiTags('Admin – Users')
 @ApiBearerAuth()
 @Controller('admin/users')
-@UseGuards(AuthGuard('jwt'), AdminGuard)
+@UseGuards(AdminGuard, PermissionGuard)
+@RequirePermission('READ', 'USERS')
 export class AdminUsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
   @ApiOperation({ summary: 'List all users with pagination' })
+  @ApiStandardAdminErrors()
   async list(@Query('limit') limit?: string, @Query('skip') skip?: string) {
     const l = limit
       ? Math.min(100, Math.max(1, parseInt(limit, 10) || 10))
@@ -24,6 +28,7 @@ export class AdminUsersController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get user by id' })
+  @ApiStandardAdminErrors()
   async getOne(@Param('id') id: string) {
     const userId = parseInt(id, 10);
     if (Number.isNaN(userId)) throw new EntityNotFoundException('User', id);

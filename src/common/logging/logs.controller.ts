@@ -9,7 +9,6 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { AuthGuard } from '@nestjs/passport';
 import {
   ApiTags,
   ApiOperation,
@@ -20,11 +19,16 @@ import {
 import * as fs from 'fs';
 import * as path from 'path';
 import { AppLoggerService } from './app-logger.service';
+import { AdminGuard } from '../guards/admin.guard';
+import { PermissionGuard } from '../../access-control/guards/permission.guard';
+import { RequirePermission } from '../../access-control/decorators/require-permission.decorator';
+import { ApiStandardAdminErrors } from '../swagger/api-standard-responses';
 
 @ApiTags('System Logs')
 @ApiBearerAuth()
 @Controller('logs')
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(AdminGuard, PermissionGuard)
+@RequirePermission('READ', 'SYSTEM_LOGS')
 export class LogsController {
   private readonly logsDirectory: string;
 
@@ -35,6 +39,7 @@ export class LogsController {
 
   @Get()
   @ApiOperation({ summary: 'List all available log files' })
+  @ApiStandardAdminErrors({ include409: false })
   @ApiResponse({ status: 200, description: 'List of log files' })
   async listLogs(): Promise<{
     success: boolean;
@@ -65,47 +70,9 @@ export class LogsController {
     return { success: true, data: logFiles };
   }
 
-  @Get(':filename')
-  @ApiOperation({ summary: 'Get log file content' })
-  @ApiParam({ name: 'filename', example: 'app-2024-01-22.log' })
-  @ApiResponse({ status: 200, description: 'Log file content streamed' })
-  @ApiResponse({ status: 404, description: 'Log file not found' })
-  async getLogFile(
-    @Param('filename') filename: string,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<StreamableFile> {
-    if (!this.isValidLogFilename(filename)) {
-      throw new BadRequestException(
-        'Invalid filename. Only .log and .log.gz files are allowed',
-      );
-    }
-
-    const filePath = path.join(this.logsDirectory, filename);
-    const resolvedPath = path.resolve(filePath);
-    if (!resolvedPath.startsWith(path.resolve(this.logsDirectory))) {
-      throw new BadRequestException('Invalid file path');
-    }
-
-    if (!fs.existsSync(filePath)) {
-      throw new NotFoundException(`Log file '${filename}' not found`);
-    }
-
-    this.logger.log(`Streaming log file: ${filename}`);
-
-    const isGzipped = filename.endsWith('.gz');
-    const contentType = isGzipped ? 'application/gzip' : 'text/plain';
-
-    res.set({
-      'Content-Type': contentType,
-      'Content-Disposition': `attachment; filename="${filename}"`,
-    });
-
-    const fileStream = fs.createReadStream(filePath);
-    return new StreamableFile(fileStream);
-  }
-
   @Get('tail/:lines')
   @ApiOperation({ summary: 'Get last N lines of the current log' })
+  @ApiStandardAdminErrors({ include409: false })
   @ApiParam({ name: 'lines', example: 100 })
   async tailLog(@Param('lines') linesParam: string): Promise<{
     success: boolean;
@@ -149,6 +116,46 @@ export class LogsController {
         totalLines: lastLines.length,
       },
     };
+  }
+
+  @Get(':filename')
+  @ApiOperation({ summary: 'Get log file content' })
+  @ApiStandardAdminErrors({ include409: false })
+  @ApiParam({ name: 'filename', example: 'app-2024-01-22.log' })
+  @ApiResponse({ status: 200, description: 'Log file content streamed' })
+  @ApiResponse({ status: 404, description: 'Log file not found' })
+  async getLogFile(
+    @Param('filename') filename: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    if (!this.isValidLogFilename(filename)) {
+      throw new BadRequestException(
+        'Invalid filename. Only .log and .log.gz files are allowed',
+      );
+    }
+
+    const filePath = path.join(this.logsDirectory, filename);
+    const resolvedPath = path.resolve(filePath);
+    if (!resolvedPath.startsWith(path.resolve(this.logsDirectory))) {
+      throw new BadRequestException('Invalid file path');
+    }
+
+    if (!fs.existsSync(filePath)) {
+      throw new NotFoundException(`Log file '${filename}' not found`);
+    }
+
+    this.logger.log(`Streaming log file: ${filename}`);
+
+    const isGzipped = filename.endsWith('.gz');
+    const contentType = isGzipped ? 'application/gzip' : 'text/plain';
+
+    res.set({
+      'Content-Type': contentType,
+      'Content-Disposition': `attachment; filename="${filename}"`,
+    });
+
+    const fileStream = fs.createReadStream(filePath);
+    return new StreamableFile(fileStream);
   }
 
   private isValidLogFilename(filename: string): boolean {

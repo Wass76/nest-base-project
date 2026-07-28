@@ -12,8 +12,18 @@ POSTGRES_DB=api_base
 # --- JWT & Auth ---
 JWT_SECRET=your-super-secret-jwt-key-change-this
 JWT_EXPIRES_IN=15m
-# Matches AuthService (not "REFRESH_TOKEN_EXPIRY_DAYS")
+# Opaque refresh tokens stored hashed in DB (days)
+REFRESH_TOKEN_EXPIRY_DAYS=7
+# Legacy alias (e.g. "7d") — used only if REFRESH_TOKEN_EXPIRY_DAYS is unset
 REFRESH_TOKEN_EXPIRES_IN=7d
+# When true, logout blacklists the access JWT until it expires
+INSTANT_SESSION_REVOKE=true
+# When true, each login revokes other refresh tokens (single device)
+SINGLE_DEVICE_LOGIN=false
+
+# --- Swagger docs Basic Auth (optional; leave empty for public /docs in local) ---
+SWAGGER_USER=
+SWAGGER_PASSWORD=
 
 # --- Rate Limiting ---
 THROTTLE_SHORT_TTL=1000
@@ -23,7 +33,7 @@ THROTTLE_MEDIUM_LIMIT=20
 THROTTLE_LONG_TTL=60000
 THROTTLE_LONG_LIMIT=100
 
-# --- Redis ---
+# --- Redis (Compose placeholder — not wired in app code yet) ---
 REDIS_HOST=localhost
 REDIS_PORT=6379
 REDIS_PASSWORD=
@@ -68,5 +78,5 @@ APP_PORT=3000
 # Nest uses global prefix "api" (see src/main.ts). Clients should use e.g.:
 #   http://localhost:3000/api/auth/login
 #
-# After first deploy, run seed (see package.json prisma:seed) for roles and default admin:
+# After first deploy, run seed (see package.json prisma:seed) for roles, ACL, and default admin:
 #   admin@example.com / Admin123!  (change in production)

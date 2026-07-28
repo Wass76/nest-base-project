@@ -6,6 +6,18 @@ const prisma = new PrismaClient();
 const ADMIN_EMAIL = 'admin@example.com';
 const ADMIN_PASSWORD = 'Admin123!';
 
+const PERMISSIONS = ['READ', 'EDIT', 'ADD', 'DELETE', 'EXPORT'] as const;
+
+const RESOURCES: Array<{ id: string; name: string; description: string }> = [
+  { id: 'USERS', name: 'Users', description: 'User management' },
+  { id: 'SYSTEM_LOGS', name: 'System Logs', description: 'Application log files' },
+  {
+    id: 'ACCESS_MANAGE',
+    name: 'Access Control',
+    description: 'Roles and permissions management',
+  },
+];
+
 async function main() {
   const userRole = await prisma.role.upsert({
     where: { name: RoleName.USER },
@@ -17,6 +29,46 @@ async function main() {
     update: {},
     create: { name: RoleName.ADMIN },
   });
+
+  for (const id of PERMISSIONS) {
+    await prisma.permission.upsert({
+      where: { id },
+      update: { name: id },
+      create: { id, name: id },
+    });
+  }
+
+  for (const resource of RESOURCES) {
+    await prisma.accessResource.upsert({
+      where: { id: resource.id },
+      update: {
+        name: resource.name,
+        description: resource.description,
+      },
+      create: resource,
+    });
+  }
+
+  // Grant ADMIN every permission on every starter resource
+  for (const resource of RESOURCES) {
+    for (const permissionId of PERMISSIONS) {
+      await prisma.roleResourcePermission.upsert({
+        where: {
+          roleId_resourceId_permissionId: {
+            roleId: adminRole.id,
+            resourceId: resource.id,
+            permissionId,
+          },
+        },
+        update: {},
+        create: {
+          roleId: adminRole.id,
+          resourceId: resource.id,
+          permissionId,
+        },
+      });
+    }
+  }
 
   const hashed = await bcrypt.hash(ADMIN_PASSWORD, 10);
   await prisma.user.upsert({
@@ -32,7 +84,7 @@ async function main() {
     },
   });
 
-  console.log('Seed OK: roles USER/ADMIN and admin user', ADMIN_EMAIL);
+  console.log('Seed OK: roles USER/ADMIN, ACL catalog, admin user', ADMIN_EMAIL);
   console.log('USER role id:', userRole.id);
   console.log('ADMIN role id:', adminRole.id);
 }
